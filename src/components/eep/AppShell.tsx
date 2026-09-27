@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { EepMark } from "./primitives";
 import { useEep } from "@/lib/eep/store";
 import { logout } from "@/lib/eep/api";
+import { isSurveyCadenceWeek } from "@/domain/eep/config";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -143,7 +144,10 @@ export function ContextFilterBar() {
   const weekArea =
     options?.surveyWeeks.find((week) => week.week === draft.week)?.area || draft.explorationArea;
   const areaOptions = weekArea ? [weekArea] : [];
-  const weeks = (options?.surveyWeeks ?? []).map((week) => String(week.week));
+  const weeks = (options?.surveyWeeks ?? [])
+    .map((week) => week.week)
+    .filter((week) => isSurveyCadenceWeek(week))
+    .map(String);
   if (!options || !draft.department) {
     return (
       <div className="border-b border-border px-4 py-4 text-sm text-muted-foreground md:px-8">
@@ -177,10 +181,7 @@ export function ContextFilterBar() {
           label="Week"
           value={String(draft.week)}
           options={weeks}
-          render={(v) => {
-            const match = options.surveyWeeks.find((week) => String(week.week) === v);
-            return match ? `Week ${v} · ${match.area}` : `Week ${v}`;
-          }}
+          render={(v) => `Week ${v}`}
           onChange={(v) => setDraft({ week: Number(v) })}
         />
         <Field

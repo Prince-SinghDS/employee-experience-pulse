@@ -10,33 +10,94 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EepRouteImport } from './routes/_eep'
+import { Route as EepActionsRouteImport } from './routes/_eep.actions'
+import { Route as EepInsightsRouteImport } from './routes/_eep.insights'
+import { Route as EepJourneyRouteImport } from './routes/_eep.journey'
+import { Route as EepOverviewRouteImport } from './routes/_eep.overview'
+import { Route as EepTrendsRouteImport } from './routes/_eep.trends'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EepRoute = EepRouteImport.update({
+  id: '/_eep',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EepActionsRoute = EepActionsRouteImport.update({
+  id: '/actions',
+  path: '/actions',
+  getParentRoute: () => EepRoute,
+} as any)
+const EepInsightsRoute = EepInsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
+  getParentRoute: () => EepRoute,
+} as any)
+const EepJourneyRoute = EepJourneyRouteImport.update({
+  id: '/journey',
+  path: '/journey',
+  getParentRoute: () => EepRoute,
+} as any)
+const EepOverviewRoute = EepOverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => EepRoute,
+} as any)
+const EepTrendsRoute = EepTrendsRouteImport.update({
+  id: '/trends',
+  path: '/trends',
+  getParentRoute: () => EepRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/actions': typeof EepActionsRoute
+  '/insights': typeof EepInsightsRoute
+  '/journey': typeof EepJourneyRoute
+  '/overview': typeof EepOverviewRoute
+  '/trends': typeof EepTrendsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/actions': typeof EepActionsRoute
+  '/insights': typeof EepInsightsRoute
+  '/journey': typeof EepJourneyRoute
+  '/overview': typeof EepOverviewRoute
+  '/trends': typeof EepTrendsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_eep': typeof EepRouteWithChildren
+  '/_eep/actions': typeof EepActionsRoute
+  '/_eep/insights': typeof EepInsightsRoute
+  '/_eep/journey': typeof EepJourneyRoute
+  '/_eep/overview': typeof EepOverviewRoute
+  '/_eep/trends': typeof EepTrendsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    '/' | '/actions' | '/insights' | '/journey' | '/overview' | '/trends'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/actions' | '/insights' | '/journey' | '/overview' | '/trends'
+  id:
+    | '__root__'
+    | '/'
+    | '/_eep'
+    | '/_eep/actions'
+    | '/_eep/insights'
+    | '/_eep/journey'
+    | '/_eep/overview'
+    | '/_eep/trends'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EepRoute: typeof EepRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +109,72 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_eep': {
+      id: '/_eep'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof EepRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_eep/actions': {
+      id: '/_eep/actions'
+      path: '/actions'
+      fullPath: '/actions'
+      preLoaderRoute: typeof EepActionsRouteImport
+      parentRoute: typeof EepRoute
+    }
+    '/_eep/insights': {
+      id: '/_eep/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof EepInsightsRouteImport
+      parentRoute: typeof EepRoute
+    }
+    '/_eep/journey': {
+      id: '/_eep/journey'
+      path: '/journey'
+      fullPath: '/journey'
+      preLoaderRoute: typeof EepJourneyRouteImport
+      parentRoute: typeof EepRoute
+    }
+    '/_eep/overview': {
+      id: '/_eep/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof EepOverviewRouteImport
+      parentRoute: typeof EepRoute
+    }
+    '/_eep/trends': {
+      id: '/_eep/trends'
+      path: '/trends'
+      fullPath: '/trends'
+      preLoaderRoute: typeof EepTrendsRouteImport
+      parentRoute: typeof EepRoute
+    }
   }
 }
 
+interface EepRouteChildren {
+  EepActionsRoute: typeof EepActionsRoute
+  EepInsightsRoute: typeof EepInsightsRoute
+  EepJourneyRoute: typeof EepJourneyRoute
+  EepOverviewRoute: typeof EepOverviewRoute
+  EepTrendsRoute: typeof EepTrendsRoute
+}
+
+const EepRouteChildren: EepRouteChildren = {
+  EepActionsRoute: EepActionsRoute,
+  EepInsightsRoute: EepInsightsRoute,
+  EepJourneyRoute: EepJourneyRoute,
+  EepOverviewRoute: EepOverviewRoute,
+  EepTrendsRoute: EepTrendsRoute,
+}
+
+const EepRouteWithChildren = EepRoute._addFileChildren(EepRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EepRoute: EepRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -6,9 +6,16 @@ import type { ActionStatus, Priority, SignalTone } from "@/lib/eep/types";
 export function EepMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={cn("h-8 w-8", className)} aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="7" className="fill-primary/15 stroke-primary/50" strokeWidth="1" />
-      <path d="M6 17h5l2.5-6 4 11 3-7.5L22 17h4" fill="none" className="stroke-info" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="26" cy="17" r="1.6" className="fill-primary" />
+      <rect x="1.5" y="1.5" width="29" height="29" rx="7" className="fill-primary/12 stroke-primary/45" strokeWidth="1" />
+      <path
+        d="M4.5 20.8 H9.2 a4.1 4.1 0 0 1 8.2 0 H19.8 l1.9 -4.2 l2.5 7.6 l2.1 -4.6 l1.7 1.2"
+        fill="none"
+        className="stroke-info"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="13.3" cy="12.5" r="2.8" className="fill-primary" />
     </svg>
   );
 }

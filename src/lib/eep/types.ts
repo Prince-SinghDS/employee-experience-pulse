@@ -35,6 +35,7 @@ export interface QuestionSignal {
   responses: number;
   score: number | null; // null => no numerical score
   scaleMax?: number;
+  interpretation?: string | undefined;
 }
 
 export interface Recommendation {
@@ -64,7 +65,7 @@ export interface PulseSummary {
   whatWeHeard: string;
   themes: Theme[];
   working: string[];
-  attention: { text: string; critical?: boolean }[];
+  attention: { text: string; description?: string | undefined; critical?: boolean }[];
   sentiment: { positive: number; neutral: number; negative: number };
   recommendations: Recommendation[];
   questions: QuestionSignal[];

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { applyMutation, runActionEngine, type ActionRecord, type HistoryRow } from "./actions.ts";
 import { buildSurveyActions } from "./evidence-actions.ts";
-import type { AiBundle } from "./ai.ts";
+import { isManagerSynthesis, validateSynthesis, type AiBundle } from "./ai.ts";
 import { unavailableAi } from "./ai.ts";
 import { DEFAULT_CONFIG, type EepConfig, type Scope } from "./config.ts";
 import type { EepDb } from "./db.ts";
@@ -126,9 +126,26 @@ export async function loadDashboard(
   let ranAi = false;
   if (cached && !cached.ai_pending && cached.payload_json) {
     const parsed = JSON.parse(cached.payload_json) as DashboardPayload;
-    ai = parsed.ai;
-    pending = false;
-  } else {
+    const executive = parsed.ai?.executive;
+    if (isManagerSynthesis(executive) && executive?.["synthesis_version"] === 4) {
+      ai = parsed.ai;
+      pending = false;
+    } else if (isManagerSynthesis(executive) && pulse.metrics && pulse.historical) {
+      ai = {
+        ...parsed.ai!,
+        executive: validateSynthesis(executive, {
+          comparable: pulse.historical.comparable === true,
+          evidence: {
+            metrics: pulse.metrics,
+            historical: pulse.historical,
+            comments: pulse.safe_comments,
+          },
+        }),
+      };
+      pending = false;
+    }
+  }
+  if (!ai) {
     const ran = await service.runAi(pulse);
     ai = ran.bundle;
     pending = ran.pendingCredentials;

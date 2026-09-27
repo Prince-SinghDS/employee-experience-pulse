@@ -1,3 +1,4 @@
+import { isManagerSynthesis, sameFinding } from "../../domain/eep/ai.ts";
 import type { DashboardPayload } from "../../domain/eep/dashboard.ts";
 import type { ActionRecord } from "../../domain/eep/actions.ts";
 import { displayStatus, normalizeStatusKey } from "../../domain/eep/actions.ts";
@@ -46,9 +47,14 @@ function themesFrom(value: unknown): Theme[] {
       if (!item || typeof item !== "object") return null;
       const rec = item as Record<string, unknown>;
       const title = asText(rec["theme"] ?? rec["title"] ?? rec["name"]);
-      const description = asText(
+      const explanation = asText(
         rec["evidence_summary"] ?? rec["description"] ?? rec["summary"] ?? rec["explanation"],
       );
+      const evidence = asText(rec["evidence"]);
+      const description =
+        evidence && explanation && !sameFinding(explanation, evidence)
+          ? `${explanation} ${evidence}`
+          : explanation || evidence;
       if (!title) return null;
       const theme: Theme = {
         title,
@@ -118,20 +124,44 @@ export function toPulseView(payload: DashboardPayload): PulseView {
   const ai = payload.ai;
   const executive = (ai?.executive ?? {}) as Record<string, unknown>;
   const qualitative = (ai?.qualitative ?? {}) as Record<string, unknown>;
-  const aiAvailable =
-    payload.ai_status.availability.executive &&
-    payload.ai_status.availability.qualitative &&
-    !executive["_invalid"];
+  const longitudinal = (ai?.longitudinal ?? {}) as Record<string, unknown>;
+  const structured = isManagerSynthesis(executive) && executive["_invalid"] !== true;
+  const aiAvailable = structured
+    ? true
+    : payload.ai_status.availability.executive &&
+      payload.ai_status.availability.qualitative &&
+      !executive["_invalid"];
   const historical = payload.historical;
-  const working = asLines(executive["what_is_working"]).concat(
-    asLines(qualitative["positive_signals"]),
-  );
-  const attentionLines = asLines(executive["needs_attention"]).concat(
-    asLines(qualitative["negative_signals"]),
-    asLines(qualitative["friction_points"]),
-  );
+  const working = structured
+    ? asLines(executive["whats_working"])
+    : asLines(executive["what_is_working"]).concat(asLines(qualitative["positive_signals"]));
+  const attentionItems = structured
+    ? (Array.isArray(executive["needs_attention"]) ? executive["needs_attention"] : []).flatMap(
+        (item) => {
+          if (!item || typeof item !== "object") return [];
+          const rec = item as Record<string, unknown>;
+          const text = asText(rec["signal"]);
+          const description = [asText(rec["why_it_matters"]), asText(rec["manager_consideration"])]
+            .filter(Boolean)
+            .join(" ");
+          return text ? [{ text, description, critical: false }] : [];
+        },
+      )
+    : asLines(executive["needs_attention"])
+        .concat(asLines(qualitative["negative_signals"]), asLines(qualitative["friction_points"]))
+        .map((text) => ({ text, description: "", critical: false }));
   const ruleLines = payload.rules.map((r) => asText(r.message)).filter(Boolean);
   const patternLines = payload.patterns.map((p) => asText(p.message)).filter(Boolean);
+  const interpretations = new Map<string, string>();
+  if (structured && Array.isArray(executive["question_interpretations"])) {
+    for (const item of executive["question_interpretations"]) {
+      if (!item || typeof item !== "object") continue;
+      const rec = item as Record<string, unknown>;
+      const id = asText(rec["question_id"]);
+      const note = asText(rec["interpretation"]);
+      if (id && note) interpretations.set(id, note);
+    }
+  }
 
   const summary: PulseSummary = {
     context: {
@@ -160,44 +190,41 @@ export function toPulseView(payload: DashboardPayload): PulseView {
     privacyProtected: "suppressed" in payload.privacy ? !!payload.privacy.suppressed : false,
     aiAvailable,
     readout: {
-      overall:
-        asText(executive["what_we_heard"]) ||
-        patternLines[0] ||
-        ruleLines[0] ||
-        "Deterministic scores are available. Written synthesis is unavailable.",
-      concern: asText(attentionLines[0]) || ruleLines[0] || "No attention signal was returned.",
-      positive: asText(working[0]) || "No positive narrative was returned.",
-      ...(historical.comparable
-        ? { changed: historical.note ?? historical.comparison?.direction ?? "" }
-        : {}),
+      overall: structured
+        ? asText(executive["executive_read"]) ||
+          "Deterministic scores are available. Written synthesis is unavailable."
+        : asText(executive["what_we_heard"]) ||
+          patternLines[0] ||
+          ruleLines[0] ||
+          "Deterministic scores are available. Written synthesis is unavailable.",
+      concern: structured
+        ? asText(executive["main_concern"]) || "No single concern was supported."
+        : asText(attentionItems[0]?.text) || ruleLines[0] || "No attention signal was returned.",
+      positive: structured
+        ? asText(executive["positive_signal"]) || "No positive signal was supported."
+        : asText(working[0]) || "No positive narrative was returned.",
     },
-    keySignals: (Array.isArray(executive["top_signals"]) ? executive["top_signals"] : [])
-      .map((item) => {
-        const title = asText(item);
-        if (!title) return null;
-        const rec = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
-        return {
-          title,
-          description: asText(rec["explanation"] || rec["evidence"]),
-          tone: toneFrom(rec["severity"]),
-        } satisfies Signal;
-      })
-      .filter((s): s is Signal => s != null)
-      .concat(
-        payload.patterns
-          .filter((p) => p.message)
-          .slice(0, 3)
-          .map((p) => ({
-            title: asText(p.message),
-            description: asText(p.evidence?.["question_text"] ?? ""),
-            tone: toneFrom(p.severity),
-          })),
-      )
-      .slice(0, 4),
-    whatWeHeard: asText(executive["what_we_heard"]) || asText(executive["what_it_means"]),
-    themes: themesFrom(qualitative["themes"]),
-    working: [...new Set(working)].slice(0, 6),
-    attention: [...new Set(attentionLines)].slice(0, 6).map((text) => ({ text, critical: false })),
+    keySignals: structured
+      ? []
+      : (Array.isArray(executive["top_signals"]) ? executive["top_signals"] : [])
+          .map((item) => {
+            const title = asText(item);
+            if (!title) return null;
+            const rec = item && typeof item === "object" ? (item as Record<string, unknown>) : {};
+            return {
+              title,
+              description: asText(rec["explanation"] || rec["evidence"]),
+              tone: toneFrom(rec["severity"]),
+            } satisfies Signal;
+          })
+          .filter((s): s is Signal => s != null)
+          .slice(0, 4),
+    whatWeHeard: structured
+      ? ""
+      : asText(executive["what_we_heard"]) || asText(executive["what_it_means"]),
+    themes: themesFrom(structured ? executive["themes"] : qualitative["themes"]).slice(0, 5),
+    working: [...new Set(working)].slice(0, 4),
+    attention: attentionItems.slice(0, 5),
     sentiment: { positive: m.positive_pct, neutral: m.neutral_pct, negative: m.negative_pct },
     recommendations: payload.actions.active.slice(0, 4).map((a) => ({
       id: a.action_id,
@@ -216,11 +243,28 @@ export function toPulseView(payload: DashboardPayload): PulseView {
       responses: q.count,
       score: q.scorable ? q.score : null,
       scaleMax: 100,
+      ...(interpretations.get(q.question_id)
+        ? { interpretation: interpretations.get(q.question_id) }
+        : {}),
     })),
-    patterns: payload.patterns
-      .filter((p) => asText(p.message))
-      .map((p) => ({ label: asText(p.type).replace(/_/g, " "), detail: asText(p.message) })),
-    interpretation: asText(executive["what_it_means"]) || ruleLines.join(" "),
+    patterns: [
+      ...payload.patterns
+        .filter(
+          (p) =>
+            asText(p.message) &&
+            !["weakest_question", "strongest_positive", "qualitative_evidence_available"].includes(
+              asText(p.type),
+            ),
+        )
+        .map((p) => ({ label: asText(p.type).replace(/_/g, " "), detail: asText(p.message) })),
+      ...(historical.comparable
+        ? asLines(longitudinal["valid_patterns"]).map((detail) => ({
+            label: "Comparable history",
+            detail,
+          }))
+        : []),
+    ],
+    interpretation: structured ? "" : asText(executive["what_it_means"]) || ruleLines.join(" "),
   };
 
   if (containsObjectObject(summary)) {

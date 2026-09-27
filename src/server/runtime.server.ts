@@ -4,9 +4,8 @@ import path from "node:path";
 import {
   unavailableAi,
   validateActions,
-  validateExecutive,
   validateLongitudinal,
-  validateQualitative,
+  validateSynthesis,
 } from "../domain/eep/ai.ts";
 import { DEFAULT_CONFIG } from "../domain/eep/config.ts";
 import { EepDb } from "../domain/eep/db.ts";
@@ -161,42 +160,59 @@ const runAi: AiRunner = async (pulse) => {
     };
   }
   const comparable = pulse.historical.comparable === true;
-  const ctx = JSON.stringify(aiContext(pulse));
+  const evidence = aiContext(pulse);
+  const ctx = JSON.stringify(evidence);
   try {
-    const qRaw = await gemini(prompt("qualitative.txt"), ctx);
-    const qualitative = validateQualitative(qRaw);
-    const lRaw = await gemini(
-      prompt("longitudinal.txt"),
-      JSON.stringify({ historical: pulse.historical, qualitative, metrics: pulse.metrics }),
-    );
-    const longitudinal = validateLongitudinal(lRaw, comparable);
-    const aRaw = await gemini(
-      prompt("action.txt"),
-      JSON.stringify({
-        metrics: pulse.metrics,
-        rules: pulse.rules,
-        patterns: pulse.patterns,
-        qualitative,
-        historical: pulse.historical,
-      }),
-    );
-    const actions = validateActions(aRaw);
-    const eRaw = await gemini(
-      prompt("executive.txt"),
-      JSON.stringify({
-        metrics: pulse.metrics,
-        rules: pulse.rules,
-        patterns: pulse.patterns,
-        qualitative,
-        longitudinal,
-        actions,
-        historical: pulse.historical,
-        confidence: pulse.confidence,
-        privacy: pulse.privacy,
-      }),
-    );
-    const executive = validateExecutive(eRaw, comparable);
-    return { bundle: { qualitative, longitudinal, actions, executive }, pendingCredentials: false };
+    const synthesis = validateSynthesis(await gemini(prompt("synthesis.txt"), ctx), {
+      comparable,
+      evidence,
+    });
+    const qualitative = {
+      themes: synthesis["themes"],
+      positive_signals: synthesis["whats_working"],
+      negative_signals: [],
+      friction_points: [],
+      recurring_concerns: [],
+      _invalid: synthesis["_invalid"] === true,
+    };
+    const longitudinal = comparable
+      ? validateLongitudinal(
+          await gemini(
+            prompt("longitudinal.txt"),
+            JSON.stringify({ historical: pulse.historical, synthesis, metrics: pulse.metrics }),
+          ),
+          true,
+        )
+      : {
+          baseline_available: false,
+          recurring_issues: [],
+          recurring_themes: [],
+          persistent_signals: [],
+          valid_patterns: [],
+          _invalid: false,
+          _suppressed_without_baseline: true,
+        };
+    const actions =
+      synthesis["_invalid"] === true
+        ? { actions: [], _invalid: true }
+        : validateActions(
+            await gemini(
+              prompt("action.txt"),
+              JSON.stringify({
+                metrics: pulse.metrics,
+                rules: pulse.rules,
+                patterns: pulse.patterns,
+                synthesis,
+                historical: pulse.historical,
+                instruction:
+                  "Return at most 3 actions. Do not create an action that only restates a theme. Each action needs a specific manager behavior supported by the supplied evidence.",
+              }),
+            ),
+          );
+    return {
+      bundle: { qualitative, longitudinal, actions, executive: synthesis },
+      pendingCredentials: false,
+    };
   } catch (error) {
     console.error("AI pipeline failed", error instanceof Error ? error.message : "error");
     const failed = unavailableAi(false);

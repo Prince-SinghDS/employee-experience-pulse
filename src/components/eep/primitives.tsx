@@ -323,7 +323,7 @@ export function SignalRow({
 }: {
   tone: SignalTone;
   title: string;
-  description?: string;
+  description?: string | undefined;
 }) {
   const Icon = tone === "positive" ? CheckCircle2 : AlertTriangle;
   return (

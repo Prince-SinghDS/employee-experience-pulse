@@ -87,12 +87,11 @@ function Hero({ p }: { p: PulseSummary }) {
             <p className="eyebrow">Historical comparison</p>
             {p.comparison.available ? (
               <p className="mt-1.5 flex items-center gap-2 text-sm text-foreground">
-                <GitCompareArrows className="h-4 w-4 text-info" /> Comparable baseline available
-                (Week {p.comparison.baselineWeek})
+                <GitCompareArrows className="h-4 w-4 text-info" /> {p.comparison.note}
               </p>
             ) : (
               <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground">
-                <GitCompareArrows className="h-4 w-4" /> No comparable baseline available yet
+                <GitCompareArrows className="h-4 w-4" /> No comparable baseline available yet.
               </p>
             )}
           </div>
@@ -141,82 +140,103 @@ function OverviewBody({ p }: { p: PulseSummary }) {
         </div>
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel>
-          <SectionHeader eyebrow="Key signals" title="What matters most now" />
-          <ul>
-            {p.keySignals.map((s) => (
-              <SignalRow key={s.title} {...s} />
-            ))}
-          </ul>
-        </Panel>
-        <Panel>
-          <SectionHeader eyebrow="Employee experience" title="What we heard" />
-          {p.privacyProtected ? (
-            <p className="flex items-start gap-2 text-sm text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 text-info" /> Results protected for anonymity.
-            </p>
-          ) : (
-            <p className="border-l-2 border-primary/60 pl-4 text-[15px] leading-7 text-foreground/90">
-              {p.whatWeHeard}
-            </p>
+      {(p.keySignals.length > 0 || p.whatWeHeard || p.privacyProtected) && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {p.keySignals.length > 0 && (
+            <Panel>
+              <SectionHeader eyebrow="Key signals" title="What matters most now" />
+              <ul>
+                {p.keySignals.map((s) => (
+                  <SignalRow key={s.title} {...s} />
+                ))}
+              </ul>
+            </Panel>
           )}
-        </Panel>
-      </div>
+          {(p.whatWeHeard || p.privacyProtected) && (
+            <Panel>
+              <SectionHeader eyebrow="Employee experience" title="What we heard" />
+              {p.privacyProtected ? (
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <ShieldCheck className="h-4 w-4 text-info" /> Results protected for anonymity.
+                </p>
+              ) : (
+                <p className="border-l-2 border-primary/60 pl-4 text-[15px] leading-7 text-foreground/90">
+                  {p.whatWeHeard}
+                </p>
+              )}
+            </Panel>
+          )}
+        </div>
+      )}
 
-      <Panel>
-        <SectionHeader eyebrow="Themes" title="Key themes in employee feedback" />
-        <div className="grid gap-3 md:grid-cols-3">
-          {p.themes.map((t) => (
-            <div key={t.title} className="rounded-md border border-border bg-background/40 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <p className="text-sm font-semibold text-foreground">{t.title}</p>
-                {t.tone && (
-                  <span
-                    className={cn(
-                      "mt-1 h-2 w-2 shrink-0 rounded-full bg-current",
-                      toneText[t.tone],
-                    )}
-                  />
+      {p.themes.length > 0 && (
+        <Panel>
+          <SectionHeader eyebrow="Themes" title="Key themes in employee feedback" />
+          <div className="grid gap-3 md:grid-cols-3">
+            {p.themes.map((t) => (
+              <div key={t.title} className="rounded-md border border-border bg-background/40 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">{t.title}</p>
+                  {t.tone && (
+                    <span
+                      className={cn(
+                        "mt-1 h-2 w-2 shrink-0 rounded-full bg-current",
+                        toneText[t.tone],
+                      )}
+                    />
+                  )}
+                </div>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
+                  {t.description}
+                </p>
+                {t.mentions != null && (
+                  <p className="mt-3 text-[11px] text-muted-foreground">{t.mentions} mentions</p>
                 )}
               </div>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                {t.description}
-              </p>
-              {t.mentions != null && (
-                <p className="mt-3 text-[11px] text-muted-foreground">{t.mentions} mentions</p>
-              )}
-            </div>
-          ))}
+            ))}
+          </div>
+        </Panel>
+      )}
+
+      {(p.working.length > 0 || p.attention.length > 0) && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {p.working.length > 0 && (
+            <Panel>
+              <SectionHeader eyebrow="What's working" title="Strengths to protect" />
+              <ul>
+                {p.working.map((w) => (
+                  <SignalRow key={w} tone="positive" title={w} />
+                ))}
+              </ul>
+            </Panel>
+          )}
+          {p.attention.length > 0 && (
+            <Panel>
+              <SectionHeader eyebrow="Needs attention" title="Signals requiring manager focus" />
+              <ul>
+                {p.attention.map((a) => (
+                  <SignalRow
+                    key={a.text}
+                    tone={a.critical ? "critical" : "attention"}
+                    title={a.text}
+                    description={a.description}
+                  />
+                ))}
+              </ul>
+            </Panel>
+          )}
         </div>
-      </Panel>
+      )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      {p.sentiment.positive + p.sentiment.neutral + p.sentiment.negative > 0 && (
         <Panel>
-          <SectionHeader eyebrow="What's working" title="Strengths to protect" />
-          <ul>
-            {p.working.map((w) => (
-              <SignalRow key={w} tone="positive" title={w} />
-            ))}
-          </ul>
+          <SectionHeader
+            eyebrow="Sentiment distribution"
+            title="How the experience is being described"
+          />
+          <SentimentBar {...p.sentiment} />
         </Panel>
-        <Panel>
-          <SectionHeader eyebrow="Needs attention" title="Signals requiring manager focus" />
-          <ul>
-            {p.attention.map((a) => (
-              <SignalRow key={a.text} tone={a.critical ? "critical" : "attention"} title={a.text} />
-            ))}
-          </ul>
-        </Panel>
-      </div>
-
-      <Panel>
-        <SectionHeader
-          eyebrow="Sentiment distribution"
-          title="How the experience is being described"
-        />
-        <SentimentBar {...p.sentiment} />
-      </Panel>
+      )}
 
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr]">
         <Panel>

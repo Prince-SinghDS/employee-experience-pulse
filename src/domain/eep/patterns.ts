@@ -29,59 +29,23 @@ export function detectPatterns(input: {
     patterns.push({ type, severity, message, evidence });
   };
 
-  const strongestPositive = questionScores
-    .slice()
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0];
-  if (strongestPositive && (strongestPositive.score ?? 0) >= 75) {
-    add(
-      "strongest_positive",
-      "positive",
-      "This is the strongest positive signal in the current pulse.",
-      {
-        question_id: strongestPositive.question_id,
-        question_text: strongestPositive.question_text,
-        score: strongestPositive.score,
-        response_count: strongestPositive.valid,
-      },
-    );
-  }
-
-  const weakestQuestion = questionScores.slice().sort((a, b) => (a.score ?? 0) - (b.score ?? 0))[0];
-  if (weakestQuestion && (weakestQuestion.score ?? 100) < 60) {
-    add(
-      "weakest_question",
-      (weakestQuestion.score ?? 100) < 45 ? "high" : "medium",
-      "This is the weakest scored question in the current pulse.",
-      {
-        question_id: weakestQuestion.question_id,
-        question_text: weakestQuestion.question_text,
-        score: weakestQuestion.score,
-        response_count: weakestQuestion.valid,
-      },
-    );
-  }
-
   const weakQuestions = questionScores.filter((q) => (q.score ?? 100) < 60);
   if (weakQuestions.length >= 2) {
-    add(
-      "multiple_weak_questions",
-      "high",
-      "Multiple questions indicate a common experience concern.",
-      {
-        questions: weakQuestions.map((q) => ({
-          question_id: q.question_id,
-          question_text: q.question_text,
-          score: q.score,
-        })),
-      },
-    );
+    const named = weakQuestions.map((q) => `${q.question_text} (${q.score})`).join("; ");
+    add("multiple_weak_questions", "high", `More than one scored question is below 60: ${named}.`, {
+      questions: weakQuestions.map((q) => ({
+        question_id: q.question_id,
+        question_text: q.question_text,
+        score: q.score,
+      })),
+    });
   }
 
   if (m.negative_pct != null && m.negative_pct >= 50) {
     add(
       "concentrated_negative",
       "high",
-      "Negative responses make up at least half of scored responses.",
+      `Negative scored responses are ${m.negative_pct}% of scored answers.`,
       {
         negative_pct: m.negative_pct,
         threshold: 50,
@@ -92,7 +56,7 @@ export function detectPatterns(input: {
     add(
       "high_neutral",
       "medium",
-      "A large neutral response share may indicate uncertainty or a lack of strong sentiment.",
+      `Neutral scored responses are ${m.neutral_pct}% of scored answers.`,
       {
         neutral_pct: m.neutral_pct,
         threshold: 40,
@@ -110,7 +74,7 @@ export function detectPatterns(input: {
     add(
       "quant_qual_tension",
       "medium",
-      "Overall scores are positive, but negative responses and qualitative feedback indicate a possible underlying concern.",
+      `The experience score is ${m.experience_score}, while negative scored responses are ${m.negative_pct}% and written comments are present.`,
       {
         experience_score: m.experience_score,
         negative_pct: m.negative_pct,
@@ -124,27 +88,21 @@ export function detectPatterns(input: {
     const lowest = Math.min(...scores);
     const spread = highest - lowest;
     if (spread >= 25) {
+      const highQ = questionScores.find((q) => (q.score ?? 0) === highest);
+      const lowQ = questionScores.find((q) => (q.score ?? 0) === lowest);
       add(
         "question_score_spread",
         "medium",
-        "There is a meaningful difference between the strongest and weakest question scores.",
+        `${lowQ?.question_text ?? "One question"} scored ${lowest} and ${highQ?.question_text ?? "another question"} scored ${highest}.`,
         {
           highest_score: highest,
           lowest_score: lowest,
           spread,
+          highest_question: highQ?.question_text ?? "",
+          lowest_question: lowQ?.question_text ?? "",
         },
       );
     }
-  }
-  if (commentCount > 0) {
-    add(
-      "qualitative_evidence_available",
-      "informational",
-      "Anonymous qualitative feedback is available for interpretation.",
-      {
-        comment_count: commentCount,
-      },
-    );
   }
   return patterns;
 }

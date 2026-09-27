@@ -5,11 +5,12 @@ import path from "node:path";
 import test from "node:test";
 import { applyMutation, calculateDueDate, runActionEngine, type ActionRecord } from "./actions.ts";
 import { buildSurveyActions } from "./evidence-actions.ts";
-import { validateQualitative } from "./ai.ts";
+import { sameFinding, validateQualitative, validateSynthesis } from "./ai.ts";
 import { DEFAULT_CONFIG, isSurveyCadenceWeek, type Scope } from "./config.ts";
 import { EepDb } from "./db.ts";
 import { compareHistory } from "./historical.ts";
 import { computeMetrics } from "./metrics.ts";
+import { detectPatterns } from "./patterns.ts";
 import { applyPrivacy } from "./privacy.ts";
 import { runDeterministic } from "./pipeline.ts";
 import { loadSeed } from "./service.ts";
@@ -388,6 +389,159 @@ test("action generation rejects a different exploration area and a near-duplicat
   );
   assert.equal(result.surfaced_existing.length, 1);
   assert.equal(result.surfaced_existing[0]?.action_id, existing.action_id);
+});
+
+test("patterns do not dump weakest-question or qualitative-available metadata", () => {
+  const pulse = runDeterministic({ scope: scope(1), sheets: seed.sheets, snapshots: [] });
+  const patterns = detectPatterns({
+    metrics: pulse.metrics!,
+    safe_comments: pulse.safe_comments,
+  });
+  const types = patterns.map((pattern) => pattern.type);
+  assert.equal(types.includes("weakest_question"), false);
+  assert.equal(types.includes("strongest_positive"), false);
+  assert.equal(types.includes("qualitative_evidence_available"), false);
+});
+
+test("synthesis keeps distinct manager fields and drops an invented count", () => {
+  const result = validateSynthesis(
+    JSON.stringify({
+      executive_read: "Employees describe pace pressure from mid-sprint changes.",
+      main_concern: "Mid-sprint priority changes disrupt planned work.",
+      positive_signal: "Structured task lists help some people stay in control.",
+      themes: [
+        {
+          title: "Priority changes",
+          explanation: "Ad-hoc requests move sprint work.",
+          evidence: "Comments describe unexpected leadership requests.",
+          sentiment: "negative",
+        },
+        {
+          title: "Priority shifts",
+          explanation: "Ad-hoc requests move sprint work.",
+          evidence: "Comments describe unexpected leadership requests.",
+          sentiment: "negative",
+        },
+        {
+          title: "Manual reporting",
+          explanation: "Compliance reporting takes weekly time.",
+          evidence: "Comments mention manual lab compliance checks.",
+          sentiment: "negative",
+        },
+      ],
+      needs_attention: [
+        {
+          signal: "Priority changes during active work",
+          why_it_matters: "Planned work is harder to finish.",
+          manager_consideration: "Review how urgent changes enter the sprint.",
+        },
+      ],
+      whats_working: [
+        "Structured task lists help some people stay in control.",
+        "Daily lists keep work visible.",
+      ],
+      question_interpretations: [
+        {
+          question_id: "Q1 (Closed Metric)",
+          interpretation: "Closed answers cluster around pressure.",
+        },
+        { question_id: "Not a question", interpretation: "Ignore me." },
+      ],
+    }),
+    {
+      comparable: false,
+      evidence: {
+        question_scores: [{ question_id: "Q1 (Closed Metric)", score: 53 }],
+        response_count: 10,
+      },
+    },
+  );
+  assert.equal(result["_invalid"], false);
+  assert.equal(result["synthesis_version"], 4);
+  const themeTitles = (result["themes"] as { title: string }[]).map((theme) => theme.title);
+  assert.deepEqual(themeTitles, ["Manual reporting"]);
+  assert.equal(
+    sameFinding("Mid-sprint priority changes", "Priority changes during the sprint"),
+    true,
+  );
+  assert.equal(
+    (result["whats_working"] as string[]).includes(
+      "Structured task lists help some people stay in control.",
+    ),
+    false,
+  );
+  assert.equal((result["question_interpretations"] as { question_id: string }[]).length, 1);
+  const invented = validateSynthesis(
+    JSON.stringify({
+      executive_read: "99% of employees are unhappy.",
+      main_concern: "A concern.",
+      positive_signal: "A positive.",
+      themes: [],
+      needs_attention: [],
+      whats_working: [],
+      question_interpretations: [],
+    }),
+    { comparable: false, evidence: { response_count: 10 } },
+  );
+  assert.equal(invented["executive_read"], "");
+});
+
+test("structured pulse view does not repeat the executive read in other sections", () => {
+  const pulse = runDeterministic({ scope: scope(1), sheets: seed.sheets, snapshots: [] });
+  const built = payloadFromDeterministic({
+    pulse,
+    ai: {
+      qualitative: {
+        themes: [],
+        positive_signals: [],
+        negative_signals: [],
+        friction_points: [],
+        recurring_concerns: [],
+        _invalid: false,
+      },
+      longitudinal: {
+        baseline_available: false,
+        recurring_issues: [],
+        recurring_themes: [],
+        persistent_signals: [],
+        valid_patterns: [],
+        _invalid: false,
+      },
+      actions: { actions: [], _invalid: false },
+      executive: {
+        executive_read: "Pace is under pressure from changing priorities.",
+        main_concern: "Mid-sprint changes disrupt planned work.",
+        positive_signal: "Task lists help some people stay organised.",
+        themes: [
+          {
+            title: "Manual reporting",
+            explanation: "Reporting takes weekly time.",
+            evidence: "Comments mention manual compliance checks.",
+            sentiment: "negative",
+          },
+        ],
+        needs_attention: [
+          {
+            signal: "Manual reporting load",
+            why_it_matters: "It consumes weekly capacity.",
+            manager_consideration: "Look at which reports are still manual.",
+          },
+        ],
+        whats_working: ["Some people can self-pace outreach work."],
+        question_interpretations: [],
+        _invalid: false,
+      },
+    },
+    existing: [],
+    newActions: [],
+  });
+  const view = toPulseView(built.payload);
+  assert.equal(view.summary?.whatWeHeard, "");
+  assert.equal(view.summary?.interpretation, "");
+  assert.equal(view.summary?.readout.overall.includes("changing priorities"), true);
+  assert.equal(view.summary?.themes.length, 1);
+  assert.equal(view.summary?.attention[0]?.description?.includes("weekly capacity"), true);
+  assert.equal(JSON.stringify(view).includes("[object Object]"), false);
 });
 
 test("metrics do not score an empty closed answer as zero sentiment by inventing a value", () => {

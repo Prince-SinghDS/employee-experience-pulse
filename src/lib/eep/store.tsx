@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { DEFAULT_CONTEXT, MOCK_ACTIONS, MOCK_PULSES, SURVEY_WEEKS, LATEST_PULSE_WEEK, areaForWeek } from "./mock-data";
 import type { ActionItem, PulseContext, PulseSummary } from "./types";
 
@@ -20,6 +20,8 @@ export function EepProvider({ children }: { children: ReactNode }) {
   const [draft, setDraftState] = useState<PulseContext>(DEFAULT_CONTEXT);
   const [loaded, setLoaded] = useState<PulseContext>(DEFAULT_CONTEXT);
   const [loading, setLoading] = useState(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const [actions, setActions] = useState<ActionItem[]>(MOCK_ACTIONS);
 
   const setDraft = useCallback((patch: Partial<PulseContext>) => {
@@ -39,7 +41,6 @@ export function EepProvider({ children }: { children: ReactNode }) {
     }, 650);
   }, []);
 
-  const draftRef = useMemo(() => ({ current: draft }), [draft]);
 
   const stepWeek = useCallback(
     (dir: -1 | 1 | 0) => {

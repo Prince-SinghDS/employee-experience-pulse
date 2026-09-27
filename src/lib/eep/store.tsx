@@ -169,14 +169,13 @@ export function EepProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         setUser(opts.user);
         setOptions(opts);
-        const latest =
-          opts.latestSurveyWeek ?? opts.surveyWeeks[opts.surveyWeeks.length - 1]?.week ?? 1;
-        const area = opts.surveyWeeks.find((w) => w.week === latest)?.area ?? "";
+        const opening = opts.surveyWeeks[0]?.week ?? 1;
+        const area = opts.surveyWeeks.find((w) => w.week === opening)?.area ?? "";
         const initial: PulseContext = {
           department: opts.user.department,
           lob: opts.lobs[0] ? opts.lobs[0] : "All LOBs",
           manager: opts.user.manager,
-          week: latest,
+          week: opening,
           explorationArea: area,
         };
         setDraftState(initial);
@@ -191,7 +190,7 @@ export function EepProvider({ children }: { children: ReactNode }) {
           data: {
             department: initial.department,
             lob: initial.lob,
-            week: latest,
+            week: opening,
             manager: initial.manager,
           },
         });

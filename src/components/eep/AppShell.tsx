@@ -39,7 +39,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const { loaded, programme, user } = useEep();
   const navigate = useNavigate();
   const total = programme?.totalWeeks ?? 16;
-  const current = programme?.latestSurveyWeek ?? loaded.week;
+  const current = loaded.week || programme?.latestSurveyWeek || 1;
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-3 px-5 py-5">

@@ -75,7 +75,7 @@ export function buildOptions(
     managers,
     explorationAreas,
     weeksTotal,
-    surveyWeeks: tabs.map((t) => ({ week: t.week, area: t.area })),
+    surveyWeeks: tabs.map((t) => ({ week: t.week, area: t.area })).sort((a, b) => a.week - b.week),
     latestSurveyWeek: latestSurveyWeek(sheets),
   };
 }

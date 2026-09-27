@@ -45,7 +45,7 @@ export function EepProvider({ children }: { children: ReactNode }) {
   const stepWeek = useCallback(
     (dir: -1 | 1 | 0) => {
       const idx = SURVEY_WEEKS.indexOf(draft.week as (typeof SURVEY_WEEKS)[number]);
-      const week = dir === 0 ? LATEST_PULSE_WEEK : SURVEY_WEEKS[Math.min(Math.max(idx + dir, 0), SURVEY_WEEKS.length - 1)];
+      const week: number = dir === 0 ? LATEST_PULSE_WEEK : SURVEY_WEEKS[Math.min(Math.max(idx + dir, 0), SURVEY_WEEKS.length - 1)] ?? LATEST_PULSE_WEEK;
       const next = { ...draft, week, explorationArea: areaForWeek(week) };
       setDraftState(next);
       loadPulse(next);

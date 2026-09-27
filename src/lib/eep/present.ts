@@ -226,14 +226,17 @@ export function toPulseView(payload: DashboardPayload): PulseView {
     working: [...new Set(working)].slice(0, 4),
     attention: attentionItems.slice(0, 5),
     sentiment: { positive: m.positive_pct, neutral: m.neutral_pct, negative: m.negative_pct },
-    recommendations: payload.actions.active.slice(0, 4).map((a) => ({
-      id: a.action_id,
-      title: asText(a.title),
-      priority: titleCasePriority(a.priority),
-      sourceWeek: a.source_week ?? payload.scope.week,
-      explorationArea: asText(a.exploration_area),
-      evidence: asText(a.evidence),
-    })),
+    recommendations: payload.actions.active
+      .filter((a) => a.source_week == null || a.source_week === payload.scope.week)
+      .slice(0, 4)
+      .map((a) => ({
+        id: a.action_id,
+        title: asText(a.title),
+        priority: titleCasePriority(a.priority),
+        sourceWeek: a.source_week ?? payload.scope.week,
+        explorationArea: asText(a.exploration_area),
+        evidence: asText(a.evidence),
+      })),
     questions: m.question_scores.map((q) => ({
       question: asText(q.question_text || q.question_id),
       type:

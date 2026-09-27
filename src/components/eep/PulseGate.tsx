@@ -1,21 +1,38 @@
 import type { ReactNode } from "react";
 import { useEep } from "@/lib/eep/store";
-import { EmptyState, LoadingState } from "./primitives";
+import { EmptyState, LoadingState, PrivacyState } from "./primitives";
 import { Button } from "@/components/ui/button";
 import type { PulseSummary } from "@/lib/eep/types";
 
-// Renders loading / no-data states before pulse content.
 export function PulseGate({ children }: { children: (p: PulseSummary) => ReactNode }) {
-  const { loading, pulse, loaded, stepWeek } = useEep();
+  const { loading, view, loaded, stepWeek, error } = useEep();
+  if (loading && !view) return <LoadingState />;
   if (loading) return <LoadingState />;
-  if (!pulse)
+  if (error && view?.state === "error") {
+    return <EmptyState title="Pulse could not be loaded" body={error} />;
+  }
+  if (!view || view.state === "no_data") {
     return (
       <EmptyState
-        title={`No pulse results for Week ${loaded.week} yet`}
-        body={`The ${loaded.explorationArea} pulse has not closed for this scope. No data is shown rather than zero.`}
+        title={`No survey results for Week ${loaded.week}`}
+        body={
+          view?.message ||
+          "No survey was scheduled or no responses exist for this week. This is not shown as zero."
+        }
       >
-        <Button size="sm" variant="outline" onClick={() => stepWeek(0)}>Go to latest pulse</Button>
+        <Button size="sm" variant="outline" onClick={() => stepWeek(0)}>
+          Go to latest pulse
+        </Button>
       </EmptyState>
     );
-  return <>{children(pulse)}</>;
+  }
+  if (view.state === "insufficient") {
+    return <PrivacyState body={view.message} />;
+  }
+  if (view.state === "error" || !view.summary) {
+    return (
+      <EmptyState title="Pulse could not be loaded" body={view.message || error || "Try again."} />
+    );
+  }
+  return <>{children(view.summary)}</>;
 }

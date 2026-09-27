@@ -24,3 +24,14 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+The app is a standalone Employee Experience Pulse system. Survey seed data lives in `data/seed`. On first start the server creates a SQLite database at `data/eep.sqlite` (gitignored) and loads that seed. Sign in with the demo account shown on the login form (`amy.fowler@company.com` / `demo-password`).
+
+Optional qualitative, longitudinal, and executive AI uses Gemini when `GEMINI_API_KEY` or `GOOGLE_API_KEY` is set on the server. Without a key, deterministic scores, privacy rules, and seeded actions still load, and the UI shows that narrative insights are unavailable.
+
+Production:
+
+```sh
+npm run build
+EEP_ROOT=$PWD PORT=3000 node .output/server/index.mjs
+```

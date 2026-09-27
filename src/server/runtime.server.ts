@@ -126,7 +126,7 @@ function aiContext(pulse: DeterministicPulse) {
 async function gemini(system: string, user: string): Promise<string | null> {
   const key = process.env["GEMINI_API_KEY"] || process.env["GOOGLE_API_KEY"] || "";
   if (!key) return null;
-  const model = process.env["GEMINI_MODEL"] || "gemini-2.0-flash";
+  const model = process.env["GEMINI_MODEL"] || "gemini-3.1-flash-lite";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
   const response = await fetch(url, {
     method: "POST",

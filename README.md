@@ -27,7 +27,7 @@ npm run dev
 
 The app is a standalone Employee Experience Pulse system. Survey seed data lives in `data/seed`. On first start the server creates a SQLite database at `data/eep.sqlite` (gitignored) and loads that seed. Sign in with the demo account shown on the login form (`amy.fowler@company.com` / `demo-password`). After login the dashboard opens on Week 1.
 
-Narrative AI (themes, executive readout, and newly generated actions) uses Gemini. Copy `.env.example` to `.env` and set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`). Restart the server. The key is read only on the server. Without a key, scores, privacy rules, and seeded actions still load, and the UI shows that narrative insights are unavailable.
+Narrative AI (themes, executive readout, and newly generated actions) uses Gemini 3.1 Flash Lite. Copy `.env.example` to `.env`, set `GEMINI_API_KEY` (or `GOOGLE_API_KEY`), and keep `GEMINI_MODEL=gemini-3.1-flash-lite`. Restart the server. The key is read only on the server and must not be committed. Without a key, scores, privacy rules, and seeded actions still load, and the UI shows that narrative insights are unavailable.
 
 Production:
 

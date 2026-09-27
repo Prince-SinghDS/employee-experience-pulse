@@ -140,14 +140,10 @@ export function ContextFilterBar() {
     : [draft.department].filter(Boolean);
   const lobs = options?.lobs.length ? options.lobs : ["All LOBs"];
   const managers = options?.managers.length ? options.managers : [draft.manager].filter(Boolean);
-  const areas = options?.explorationAreas.length
-    ? options.explorationAreas
-    : [draft.explorationArea].filter(Boolean);
-  const areaOptions =
-    areas.includes(draft.explorationArea) || !draft.explorationArea
-      ? areas
-      : [draft.explorationArea, ...areas];
-  const weeks = Array.from({ length: options?.weeksTotal ?? 16 }, (_, i) => String(i + 1));
+  const weekArea =
+    options?.surveyWeeks.find((week) => week.week === draft.week)?.area || draft.explorationArea;
+  const areaOptions = weekArea ? [weekArea] : [];
+  const weeks = (options?.surveyWeeks ?? []).map((week) => String(week.week));
   if (!options || !draft.department) {
     return (
       <div className="border-b border-border px-4 py-4 text-sm text-muted-foreground md:px-8">
@@ -181,7 +177,10 @@ export function ContextFilterBar() {
           label="Week"
           value={String(draft.week)}
           options={weeks}
-          render={(v) => `Week ${v}`}
+          render={(v) => {
+            const match = options.surveyWeeks.find((week) => String(week.week) === v);
+            return match ? `Week ${v} · ${match.area}` : `Week ${v}`;
+          }}
           onChange={(v) => setDraft({ week: Number(v) })}
         />
         <Field

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { applyMutation, runActionEngine, type ActionRecord, type HistoryRow } from "./actions.ts";
+import { buildSurveyActions } from "./evidence-actions.ts";
 import type { AiBundle } from "./ai.ts";
 import { unavailableAi } from "./ai.ts";
 import { DEFAULT_CONFIG, type EepConfig, type Scope } from "./config.ts";
@@ -36,19 +37,35 @@ export function loadSeed(dir: string): {
   return { sheets: surveys.sheets, actions, configRows };
 }
 
-export function seedActionsIfEmpty(db: EepDb, actions: ActionRecord[]): void {
-  if (db.countActions() > 0) return;
-  for (const action of actions) {
-    if (!action.action_id) continue;
-    db.upsertAction({
-      ...action,
-      source_week: action.source_week == null ? null : Number(action.source_week),
-      manager_notes: action.manager_notes ?? "",
-      completed_at: action.completed_at ?? "",
-      original_priority: action.original_priority ?? action.priority,
-      lob: action.lob ?? "",
-    });
-  }
+export const ACTION_CATALOG_VERSION = "2";
+
+export function surveyActionsFor(
+  sheets: SheetInput[],
+  configRows: { config_key: string; config_json: string }[],
+  now?: Date | undefined,
+): ActionRecord[] {
+  const options = buildOptions(configRows, sheets);
+  return buildSurveyActions({
+    sheets,
+    department: options.departments[0] ?? "",
+    managerId: options.managers[0] ?? "",
+    lob: "",
+    now,
+  });
+}
+
+/** Replace the imported action list once. Later manager edits are kept. */
+export function ensureActionCatalog(
+  db: EepDb,
+  sheets: SheetInput[],
+  configRows: { config_key: string; config_json: string }[],
+  now?: Date | undefined,
+): void {
+  if (db.getMeta("action_catalog_version") === ACTION_CATALOG_VERSION) return;
+  const actions = surveyActionsFor(sheets, configRows, now);
+  db.deleteAllActions();
+  for (const action of actions) db.upsertAction(action);
+  db.setMeta("action_catalog_version", ACTION_CATALOG_VERSION);
 }
 
 export function buildOptions(

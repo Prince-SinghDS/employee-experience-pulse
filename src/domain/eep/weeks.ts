@@ -23,6 +23,25 @@ export function extractWeek(title: string): number | null {
  * after the same week-token strip. The area is still taken from the sheet title,
  * not invented from a separate list.
  */
+/** Area written on the survey rows, which is the programme name for that week. */
+export function areaFromResponses(rows: Record<string, string>[]): string {
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const area = String(row["Area of Exploration"] || row["exploration_area"] || "").trim();
+    if (!area) continue;
+    counts.set(area, (counts.get(area) ?? 0) + 1);
+  }
+  let best = "";
+  let count = 0;
+  for (const [area, n] of counts) {
+    if (n > count) {
+      best = area;
+      count = n;
+    }
+  }
+  return best;
+}
+
 export function extractArea(title: string): string {
   let area = String(title || "").trim();
   area = area.replace(/\b(?:week|wk)\s*0?\d{1,2}\b/i, "");
@@ -44,7 +63,10 @@ export function surveyTabsFromSheets(sheets: SheetInput[], eligibleTab = ""): Su
   return tabs
     .map((tab) => {
       const week = extractWeek(tab.title);
-      return week == null ? null : { title: tab.title, week, area: extractArea(tab.title) };
+      if (week == null) return null;
+      const sheet = sheets[tab.index];
+      const area = areaFromResponses(sheet?.rows ?? []) || extractArea(tab.title);
+      return { title: tab.title, week, area };
     })
     .filter((tab): tab is SurveyTab => tab != null);
 }

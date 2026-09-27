@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { applyMutation, calculateDueDate, runActionEngine, type ActionRecord } from "./actions.ts";
+import { buildSurveyActions } from "./evidence-actions.ts";
 import { validateQualitative } from "./ai.ts";
 import { DEFAULT_CONFIG, isSurveyCadenceWeek, type Scope } from "./config.ts";
 import { EepDb } from "./db.ts";
@@ -40,7 +41,8 @@ test("survey cadence is every two weeks and even weeks are not survey weeks", ()
   assert.equal(even.has_tab, "no");
   const odd = selectWeekTab(seed.sheets, 15);
   assert.equal(odd.has_tab, "yes");
-  assert.equal(odd.area.length > 0, true);
+  assert.equal(odd.area, "Purpose & Psychological Safety");
+  assert.equal(selectWeekTab(seed.sheets, 1).area, "Workload & Sustainable Pace");
 });
 
 test("latest available pulse is the last survey sheet with responses", () => {
@@ -301,6 +303,91 @@ test("presentation never emits [object Object]", () => {
   assert.equal(view.state, "ok");
   assert.equal(containsObjectObject(view.summary), false);
   assert.equal(JSON.stringify(view).includes("[object Object]"), false);
+});
+
+test("survey actions follow real weeks, areas, and employee requests", () => {
+  const actions = buildSurveyActions({
+    sheets: seed.sheets,
+    department: "Cross-Functional Tech & Operations",
+    managerId: "Dr. Amy Farrah Fowler",
+    now: new Date("2026-09-27T00:00:00.000Z"),
+  });
+  assert.ok(actions.length >= 8);
+  const weeks = new Set(actions.map((action) => action.source_week));
+  assert.deepEqual(
+    [...weeks].sort((a, b) => Number(a) - Number(b)),
+    [1, 3, 5, 7, 9, 11, 13, 15],
+  );
+  const blob = JSON.stringify(actions).toLowerCase();
+  assert.equal(blob.includes("@"), false);
+  assert.equal(blob.includes("chandler"), false);
+  assert.equal(blob.includes("malformed"), false);
+  assert.equal(blob.includes("data quality"), false);
+  const week1 = actions.filter((action) => action.source_week === 1);
+  assert.ok(week1.every((action) => action.exploration_area === "Workload & Sustainable Pace"));
+  assert.ok(week1.some((action) => /sprint|priority/i.test(action.title)));
+  for (let i = 0; i < week1.length; i++) {
+    for (let j = i + 1; j < week1.length; j++) {
+      assert.equal(week1[i]!.title === week1[j]!.title, false);
+    }
+  }
+});
+
+test("action generation rejects a different exploration area and a near-duplicate title", () => {
+  const pulse = runDeterministic({ scope: scope(1), sheets: seed.sheets, snapshots: [] });
+  assert.ok(pulse.metrics);
+  const existing: ActionRecord = {
+    action_id: "act_existing",
+    source_week: 1,
+    exploration_area: pulse.area,
+    source_signal: "Shield core sprint tasks from mid-week priority shifts",
+    evidence: "Employees described mid-sprint priority shifts.",
+    title: "Shield core sprint tasks from mid-week priority shifts",
+    description: "Protect the sprint from ad-hoc requests.",
+    priority: "high",
+    original_priority: "high",
+    due_date: "2026-10-11",
+    status: "To Do",
+    department: scope(1).department,
+    lob: "",
+    manager_id: scope(1).manager_id,
+    action_signature: "existing",
+    manager_notes: "",
+    created_at: "2026-09-27T00:00:00.000Z",
+    updated_at: "2026-09-27T00:00:00.000Z",
+    completed_at: "",
+  };
+  const result = runActionEngine({
+    scope: { ...scope(1), area: pulse.area },
+    metrics: pulse.metrics!,
+    config: DEFAULT_CONFIG,
+    existing: [existing],
+    aiActions: [
+      {
+        title: "Audit the survey form",
+        description: "Check malformed submissions.",
+        exploration_area: "Data Quality & Infrastructure",
+        source_signal: "invalid responses",
+        evidence: "All responses were malformed.",
+        suggested_priority: "high",
+      },
+      {
+        title: "Shield sprint tasks from mid-week priority shifts",
+        description: "Hold a boundary on ad-hoc work.",
+        exploration_area: pulse.area,
+        source_signal: "Ad-hoc requests during the sprint",
+        evidence: "Employees said priority shifts push deliverables.",
+        suggested_priority: "high",
+      },
+    ],
+  });
+  assert.equal(result.new_actions.length, 0);
+  assert.equal(
+    result.skipped_actions.some((item) => item.reason === "unrelated_exploration_area"),
+    true,
+  );
+  assert.equal(result.surfaced_existing.length, 1);
+  assert.equal(result.surfaced_existing[0]?.action_id, existing.action_id);
 });
 
 test("metrics do not score an empty closed answer as zero sentiment by inventing a value", () => {

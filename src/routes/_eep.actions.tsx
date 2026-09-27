@@ -95,12 +95,7 @@ function ActionCenter() {
   const areas = options?.explorationAreas.length
     ? options.explorationAreas
     : [...new Set(actions.map((a) => a.explorationArea))];
-  const weeks = [
-    ...new Set([
-      ...(options?.surveyWeeks.map((w) => w.week) ?? []),
-      ...actions.map((a) => a.sourceWeek),
-    ]),
-  ].sort((a, b) => a - b);
+  const weeks = options?.surveyWeeks.map((w) => w.week) ?? [];
   const [tab, setTab] = useState<string>("open");
   const [page, setPage] = useState(0);
   const [q, setQ] = useState("");

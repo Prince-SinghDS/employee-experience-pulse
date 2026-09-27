@@ -13,8 +13,8 @@ import { EepDb } from "../domain/eep/db.ts";
 import type { DeterministicPulse } from "../domain/eep/pipeline.ts";
 import {
   buildOptions,
+  ensureActionCatalog,
   loadSeed,
-  seedActionsIfEmpty,
   type AiRunner,
   type EepService,
 } from "../domain/eep/service.ts";
@@ -67,7 +67,7 @@ export function getRuntime() {
   const seed = loadSeed(path.join(root, "data", "seed"));
   const dbPath = process.env["EEP_DB_PATH"] || path.join(root, "data", "eep.sqlite");
   const db = new EepDb(dbPath);
-  seedActionsIfEmpty(db, seed.actions);
+  ensureActionCatalog(db, seed.sheets, seed.configRows);
   const service: EepService = {
     sheets: seed.sheets,
     config: DEFAULT_CONFIG,
@@ -84,7 +84,7 @@ export function resetRuntimeForTests(
 ): { service: EepService; options: ReturnType<typeof buildOptions> } {
   const seed = loadSeed(seedDir);
   const db = new EepDb(dbPath);
-  seedActionsIfEmpty(db, seed.actions);
+  ensureActionCatalog(db, seed.sheets, seed.configRows);
   const service: EepService = { sheets: seed.sheets, config: DEFAULT_CONFIG, db, runAi };
   return { service, options: buildOptions(seed.configRows, seed.sheets) };
 }

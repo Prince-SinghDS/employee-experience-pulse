@@ -4,6 +4,7 @@
  */
 
 import type { EepConfig, Scope } from "./config.ts";
+import { canonicalArea } from "./historical.ts";
 import type { Metrics } from "./metrics.ts";
 
 export interface ActionRecord {
@@ -71,6 +72,22 @@ export function normalizeStatusKey(v: unknown): string {
   if (s === "completed" || s === "complete") return "completed";
   if (s === "dismissed" || s === "dismiss") return "dismissed";
   return s;
+}
+
+export function similarText(left: string, right: string): boolean {
+  const tokens = (value: string) =>
+    new Set(
+      normKey(value)
+        .split("-")
+        .filter((token) => token.length > 3),
+    );
+  const a = tokens(left);
+  const b = tokens(right);
+  if (!a.size || !b.size) return false;
+  let shared = 0;
+  for (const token of a) if (b.has(token)) shared += 1;
+  const union = a.size + b.size - shared;
+  return union > 0 && shared / union >= 0.45;
 }
 
 export function actionSignature(
@@ -190,6 +207,31 @@ export function runActionEngine(input: {
         title,
         source_signal: sourceSignal,
       } as ActionEngineResult["skipped_actions"][number]);
+      return;
+    }
+    if (text(scope.area) && canonicalArea(area) !== canonicalArea(scope.area)) {
+      skipped_actions.push({
+        reason: "unrelated_exploration_area",
+        index: idx,
+        title,
+      });
+      return;
+    }
+    const similarExisting = input.existing.find((existing) => {
+      const status = normalizeStatusKey(existing.status);
+      if (!OPEN_STATUSES[status]) return false;
+      if (canonicalArea(existing.exploration_area) !== canonicalArea(area)) return false;
+      if (existing.source_week != null && Number(existing.source_week) !== Number(scope.week)) {
+        return false;
+      }
+      return (
+        similarText(existing.title, title) ||
+        similarText(existing.source_signal, sourceSignal) ||
+        similarText(existing.title, sourceSignal)
+      );
+    });
+    if (similarExisting) {
+      surfaced_existing.push(similarExisting);
       return;
     }
     const signature = actionSignature(scope, area, sourceSignal);

@@ -71,6 +71,22 @@ export class EepDb {
     return Number(row.n);
   }
 
+  getMeta(key: string): string | null {
+    this.db.exec("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    const row = this.db.prepare("SELECT value FROM app_meta WHERE key = ?").get(key) as
+      { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  setMeta(key: string, value: string): void {
+    this.db.exec("CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    this.db.prepare("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?, ?)").run(key, value);
+  }
+
+  deleteAllActions(): void {
+    this.db.exec("DELETE FROM actions; DELETE FROM action_history;");
+  }
+
   upsertAction(action: ActionRecord): void {
     this.db
       .prepare("INSERT OR REPLACE INTO actions (action_id, payload) VALUES (?, ?)")

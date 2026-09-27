@@ -88,7 +88,7 @@ export function ContextFilterBar() {
   const dirty = JSON.stringify(draft) !== JSON.stringify(loaded);
   return (
     <div className="border-b border-border bg-card/60 px-4 py-3 backdrop-blur md:px-8">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[1.4fr_1fr_1.2fr_0.7fr_1.4fr_auto]">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-[1.4fr_1fr_1.2fr_minmax(110px,0.8fr)_1.4fr_auto]">
         <Field label="Department" value={draft.department} options={DEPARTMENTS} onChange={(v) => setDraft({ department: v })} className="col-span-2 md:col-span-1" />
         <Field label="LOB" value={draft.lob} options={LOBS} onChange={(v) => setDraft({ lob: v })} />
         <Field label="Manager" value={draft.manager} options={MANAGERS} onChange={(v) => setDraft({ manager: v })} />
